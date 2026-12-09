@@ -1,0 +1,8 @@
+{
+  "name": "Generador Inteligente de Cartas – IA",
+  "description": "Plataforma empresarial de automatización documental para generar cartas personalizadas en PDF desde plantillas Word oficiales Premium y Preferente y bases de datos Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
