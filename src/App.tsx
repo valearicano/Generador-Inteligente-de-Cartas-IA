@@ -125,12 +125,18 @@ export default function App() {
   useEffect(() => {
     fetchConverterStatus()
       .then(setConverterStatus)
-      .catch(() => {
+      .catch((err) => {
         setConverterStatus({
           available: false,
           mode: 'unavailable',
+          engineLabel: 'No disponible',
+          graphConfigured: false,
+          graphMissingEnvVars: [],
           remoteUrlConfigured: false,
-          message: 'No se pudo consultar el estado del servicio de conversión PDF.',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'No se pudo consultar el estado del servicio de conversión PDF.',
         });
       });
   }, []);

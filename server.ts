@@ -188,10 +188,23 @@ async function createServer() {
     res.json({ ok: true });
   });
 
-  app.get('/api/converter/status', requireSession, async (req, res) => {
-    const store = getSessionStore(req);
-    const status = await getConverterStatus(store.remoteConverterUrl || undefined);
-    res.json(status);
+  app.get('/api/converter/status', async (req, res) => {
+    const sessionId = extractSessionId(req);
+    const store = sessionId ? getOrCreateSession(sessionId) : null;
+    const verifyGraph = req.query.verify === '1' || req.query.verify === 'true';
+    try {
+      const status = await getConverterStatus(store?.remoteConverterUrl || undefined, {
+        verifyGraph,
+      });
+      res.json(status);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo consultar el estado del motor de conversión.',
+      });
+    }
   });
 
   app.post('/api/converter/config', requireSession, async (req, res) => {
@@ -542,9 +555,10 @@ async function createServer() {
     // Track filenames in this run to prevent any accidental filename collision
     const seenFilenames = new Set<string>();
 
-    // Execute asynchronously in batches with controlled concurrency (2 parallel LibreOffice workers)
+    // Execute asynchronously in batches with controlled concurrency
+    // (4 workers for Microsoft Graph matching its internal queue, 2 for local LibreOffice)
     void (async () => {
-      const CONCURRENCY = 2;
+      const CONCURRENCY = converterStatus.mode === 'microsoft_graph' ? 4 : 2;
       try {
         for (let offset = 0; offset < eligible.length; offset += batchSize) {
           const chunk = eligible.slice(offset, offset + batchSize);
@@ -845,6 +859,11 @@ async function createServer() {
     store.jobs.clear();
     store.testArtifacts.clear();
     res.json({ ok: true });
+  });
+
+  // Ensure all unknown /api/* routes always return JSON { error } with HTTP 404 (never HTML)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Ruta de API no encontrada.' });
   });
 
   // Multer & Express error handler (no sensitive stack traces exposed)

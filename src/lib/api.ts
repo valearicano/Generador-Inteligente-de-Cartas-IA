@@ -28,12 +28,27 @@ function sessionHeaders(extra?: Record<string, string>): Record<string, string> 
 }
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
-  const data = await res.json().catch(() => ({}));
+  const rawText = await res.text().catch(() => '');
+  let data: Record<string, unknown> = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
+  }
   if (!res.ok) {
+    const jsonError = typeof data?.error === 'string' && data.error.trim() ? data.error.trim() : null;
+    const plainHint =
+      !jsonError && rawText && !rawText.trim().startsWith('<')
+        ? rawText.trim().slice(0, 200)
+        : null;
     const msg =
-      typeof data?.error === 'string'
-        ? data.error
-        : `Error del servidor (HTTP ${res.status}).`;
+      jsonError ??
+      plainHint ??
+      (res.status === 404
+        ? 'Endpoint de API no encontrado (HTTP 404). Verifique que el servidor backend (server.ts) esté en ejecución.'
+        : `Error del servidor (HTTP ${res.status}).`);
     const err = new Error(msg) as Error & { code?: string };
     if (typeof data?.code === 'string') err.code = data.code;
     throw err;
@@ -41,8 +56,9 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-export async function fetchConverterStatus(): Promise<ConverterStatus> {
-  const res = await fetch('/api/converter/status', { headers: sessionHeaders() });
+export async function fetchConverterStatus(verify = false): Promise<ConverterStatus> {
+  const url = verify ? '/api/converter/status?verify=1' : '/api/converter/status';
+  const res = await fetch(url, { headers: sessionHeaders() });
   return parseJsonOrThrow<ConverterStatus>(res);
 }
 

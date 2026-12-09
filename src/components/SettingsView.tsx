@@ -52,11 +52,25 @@ export function SettingsView({
     setConfigError(null);
     setConfigMessage(null);
     try {
-      const status = await fetchConverterStatus();
+      const status = await fetchConverterStatus(true);
       onConverterStatusChange(status);
-      setConfigMessage('Estado del motor de conversión actualizado.');
+      if (status.graphConfigured && status.graphVerified === false && status.graphVerificationError) {
+        setConfigError(status.graphVerificationError);
+      } else if (status.graphConfigured && status.graphVerified === true) {
+        setConfigMessage(
+          `Conexión verificada: motor activo «${status.engineLabel}» · Microsoft Graph autenticado y con acceso al Drive${
+            status.graphDriveName ? ` (${status.graphDriveName})` : ''
+          }.`
+        );
+      } else if (status.available) {
+        setConfigMessage(`Servicio verificado: motor activo «${status.engineLabel}».`);
+      } else {
+        setConfigError(status.message);
+      }
     } catch (err) {
-      setConfigError(err instanceof Error ? err.message : 'No se pudo consultar el conversor.');
+      setConfigError(
+        err instanceof Error ? err.message : 'No se pudo consultar el estado del conversor.'
+      );
     } finally {
       setCheckingConverter(false);
     }
@@ -107,6 +121,15 @@ export function SettingsView({
     }
   }
 
+  const activeEngineName =
+    converterStatus?.mode === 'libreoffice_local'
+      ? 'LibreOffice local'
+      : converterStatus?.mode === 'microsoft_graph'
+      ? 'Microsoft 365 Graph'
+      : converterStatus?.mode === 'remote_http'
+      ? 'Servicio externo HTTP'
+      : 'Ninguno disponible';
+
   return (
     <div className="space-y-8">
       <div className="border-b border-slate-200 pb-6">
@@ -127,8 +150,8 @@ export function SettingsView({
               Motor de conversión Word (.docx) a PDF
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Utiliza LibreOffice en modo headless (o un servicio externo compatible) para conservar
-              fielmente paginación, tablas, encabezados y estilos.
+              Prioridad automática: 1. LibreOffice local · 2. Microsoft 365 Graph · 3. Servicio
+              externo HTTP. Conserva fielmente paginación, tablas, encabezados y estilos.
             </p>
           </div>
           <button
@@ -138,29 +161,100 @@ export function SettingsView({
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${checkingConverter ? 'animate-spin' : ''}`} />
-            Verificar servicio
+            {checkingConverter ? 'Verificando...' : 'Verificar servicio'}
           </button>
         </div>
 
         <div className="space-y-5 p-6">
+          {/* Active Engine Indicator (Green / Red with explicit label) */}
           <div className="flex items-start gap-3">
             {converterStatus?.available ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             ) : (
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
             )}
-            <div className="text-xs">
-              <p className="font-semibold text-slate-900">
-                {converterStatus?.available
-                  ? 'Servicio de conversión real activo'
-                  : 'Servicio de conversión no disponible'}
-              </p>
+            <div className="min-w-0 flex-1 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-2.5 w-2.5 rounded-full ${
+                    converterStatus?.available ? 'bg-emerald-600' : 'bg-red-600'
+                  }`}
+                />
+                <p className="font-semibold text-slate-900">
+                  Motor activo: {activeEngineName}
+                </p>
+                <span className="text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+                <span
+                  className={`font-semibold ${
+                    converterStatus?.available ? 'text-emerald-700' : 'text-red-700'
+                  }`}
+                >
+                  {converterStatus?.available ? 'Operativo' : 'No disponible'}
+                </span>
+              </div>
+
               <p className="mt-1 text-slate-600">{converterStatus?.message ?? 'Consultando...'}</p>
+
               {converterStatus?.binaryPath && (
                 <p className="mt-1 font-mono text-[11px] text-slate-500">
-                  Binario detectado: {converterStatus.binaryPath}
+                  Binario LibreOffice: {converterStatus.binaryPath}
+                  {converterStatus.version ? ` (${converterStatus.version})` : ''}
                 </p>
               )}
+
+              {/* Microsoft 365 Graph Status & Missing Env Vars (Names only, never secrets) */}
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block h-2 w-2 rounded-full ${
+                      converterStatus?.graphConfigured
+                        ? converterStatus.graphVerified === false
+                          ? 'bg-red-600'
+                          : 'bg-emerald-600'
+                        : 'bg-slate-400'
+                    }`}
+                  />
+                  <span className="font-semibold text-slate-800">Microsoft 365 Graph:</span>
+                  {converterStatus?.graphConfigured ? (
+                    <span
+                      className={
+                        converterStatus.graphVerified === false
+                          ? 'font-medium text-red-700'
+                          : 'font-medium text-emerald-700'
+                      }
+                    >
+                      {converterStatus.graphVerified === true
+                        ? `Configurado y verificado (${converterStatus.graphDriveName ?? 'Drive accesible'})`
+                        : converterStatus.graphVerified === false
+                        ? 'Configurado con error de verificación'
+                        : `Configurado (carpeta temporal: ${converterStatus.graphFolder ?? 'temp-cartas-pdf'})`}
+                    </span>
+                  ) : (
+                    <span className="text-slate-600">No configurado en el servidor</span>
+                  )}
+                </div>
+
+                {converterStatus &&
+                  !converterStatus.graphConfigured &&
+                  converterStatus.graphMissingEnvVars.length > 0 && (
+                    <p className="mt-1.5 text-[11px] text-slate-600">
+                      Variables de entorno faltantes para habilitar Microsoft Graph:{' '}
+                      <code className="font-mono text-slate-800">
+                        {converterStatus.graphMissingEnvVars.join(', ')}
+                      </code>
+                    </p>
+                  )}
+
+                {converterStatus?.graphVerificationError && (
+                  <p className="mt-1.5 text-[11px] font-medium text-red-700">
+                    Detalle de error Microsoft Graph: {converterStatus.graphVerificationError}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -188,8 +282,8 @@ export function SettingsView({
                 </button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Se usa únicamente si LibreOffice local no está instalado. Bloquea direcciones
-                locales o redes privadas por seguridad.
+                Se usa únicamente si LibreOffice local y Microsoft Graph no están disponibles.
+                Bloquea direcciones locales o redes privadas por seguridad.
               </p>
             </div>
 
@@ -217,7 +311,11 @@ export function SettingsView({
           {configMessage && (
             <p className="text-xs font-medium text-emerald-700">{configMessage}</p>
           )}
-          {configError && <p className="text-xs font-medium text-red-700">{configError}</p>}
+          {configError && (
+            <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+              {configError}
+            </div>
+          )}
         </div>
       </section>
 
@@ -274,8 +372,9 @@ export function SettingsView({
                   Resultado: {testReport.passedCount} de {testReport.totalCount} pruebas superadas
                 </span>
                 <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  Ejecutado: {formatDateTime(testReport.executedAt)}
-                  {testReport.converterVersion ? ` · ${testReport.converterVersion}` : ''}
+                  Motor usado: {testReport.converterEngineLabel}
+                  {testReport.converterVersion ? ` (${testReport.converterVersion})` : ''} ·{' '}
+                  {formatDateTime(testReport.executedAt)}
                 </span>
               </div>
 

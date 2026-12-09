@@ -112,7 +112,7 @@ export async function runMandatoryTestSuite(
       if (!converterStatus.available) {
         return {
           passed: false,
-          details: 'Conversor PDF no disponible (LibreOffice headless requerido).',
+          details: `Conversor PDF no disponible (${converterStatus.message}).`,
         };
       }
 
@@ -129,7 +129,7 @@ export async function runMandatoryTestSuite(
       return {
         passed,
         details: passed
-          ? `PDF real generado (${pdfFileName}, ${(pdfBuffer.length / 1024).toFixed(1)} KB). Encabezado PREMIUM intacto, expediente reemplazado en 3 ubicaciones (incluyendo runs divididos).`
+          ? `PDF real generado con ${converterStatus.engineLabel} (${pdfFileName}, ${(pdfBuffer.length / 1024).toFixed(1)} KB). Encabezado PREMIUM intacto, expediente reemplazado en 3 ubicaciones (incluyendo runs divididos).`
           : 'Falló alguna verificación de reemplazo o generación de PDF PREMIUM.',
         pdfBuffer,
         pdfFileName,
@@ -160,7 +160,7 @@ export async function runMandatoryTestSuite(
       if (!converterStatus.available) {
         return {
           passed: false,
-          details: 'Conversor PDF no disponible (LibreOffice headless requerido).',
+          details: `Conversor PDF no disponible (${converterStatus.message}).`,
         };
       }
 
@@ -176,7 +176,7 @@ export async function runMandatoryTestSuite(
       return {
         passed,
         details: passed
-          ? `PDF real generado (${pdfFileName}, ${(pdfBuffer.length / 1024).toFixed(1)} KB). Encabezado y paleta PREFERENTE conservados sin mezcla con PREMIUM.`
+          ? `PDF real generado con ${converterStatus.engineLabel} (${pdfFileName}, ${(pdfBuffer.length / 1024).toFixed(1)} KB). Encabezado y paleta PREFERENTE conservados sin mezcla con PREMIUM.`
           : 'Falló verificación de plantilla PREFERENTE.',
         pdfBuffer,
         pdfFileName,
@@ -213,7 +213,7 @@ export async function runMandatoryTestSuite(
       return {
         passed,
         details: passed
-          ? `Nombre de ${longName.length} caracteres insertado íntegramente (${exactMatchCount} apariciones) y convertido a PDF (${(pdfBuffer.length / 1024).toFixed(1)} KB).`
+          ? `Nombre de ${longName.length} caracteres insertado íntegramente (${exactMatchCount} apariciones) y convertido a PDF con ${converterStatus.engineLabel} (${(pdfBuffer.length / 1024).toFixed(1)} KB).`
           : 'El nombre extenso no se conservó completo.',
         pdfBuffer,
         pdfFileName,
@@ -264,7 +264,7 @@ export async function runMandatoryTestSuite(
       return {
         passed,
         details: passed
-          ? `4 párrafos preservados literalmente como nodos de párrafo independientes en Word y convertidos a PDF (${(pdfBuffer.length / 1024).toFixed(1)} KB).`
+          ? `4 párrafos preservados literalmente como nodos de párrafo independientes en Word y convertidos a PDF con ${converterStatus.engineLabel} (${(pdfBuffer.length / 1024).toFixed(1)} KB).`
           : 'No se conservaron todos los párrafos literales.',
         pdfBuffer,
         pdfFileName,
@@ -479,6 +479,8 @@ export async function runMandatoryTestSuite(
     report: {
       executedAt: new Date().toISOString(),
       converterAvailable: converterStatus.available,
+      converterMode: converterStatus.mode,
+      converterEngineLabel: converterStatus.engineLabel,
       converterVersion: converterStatus.version,
       passedCount,
       totalCount: results.length,

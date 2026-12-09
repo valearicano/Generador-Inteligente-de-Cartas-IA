@@ -81,11 +81,24 @@ export interface LetterRecord {
   errorCode?: string;
 }
 
+export type ConverterMode =
+  | 'libreoffice_local'
+  | 'microsoft_graph'
+  | 'remote_http'
+  | 'unavailable';
+
 export interface ConverterStatus {
   available: boolean;
-  mode: 'libreoffice_local' | 'remote_http' | 'unavailable';
+  mode: ConverterMode;
+  engineLabel: string;
   version?: string;
   binaryPath?: string;
+  graphConfigured: boolean;
+  graphMissingEnvVars: string[];
+  graphFolder?: string;
+  graphVerified?: boolean;
+  graphDriveName?: string;
+  graphVerificationError?: string;
   remoteUrlConfigured: boolean;
   message: string;
 }
@@ -135,6 +148,8 @@ export interface TestCaseResult {
 export interface TestSuiteReport {
   executedAt: string;
   converterAvailable: boolean;
+  converterMode: ConverterMode;
+  converterEngineLabel: string;
   converterVersion?: string;
   passedCount: number;
   totalCount: number;
